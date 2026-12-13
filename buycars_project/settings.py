@@ -7,15 +7,38 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Quick-start development settings - unsuitable for production
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-replace-me-please')
-DEBUG = config('DEBUG', default=True, cast=bool)
+SECRET_KEY = config('SECRET_KEY')
+DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = ['*'] 
+ALLOWED_HOSTS = [host.strip() for host in config(
+    'ALLOWED_HOSTS',
+    default='localhost,127.0.0.1,buycars-africa.onrender.com',
+).split(',') if host.strip()]
 
 # --- CRITICAL FIX FOR RENDER FORMS ---
 CSRF_TRUSTED_ORIGINS = [
-    'https://buycars-africa.onrender.com',
+    origin.strip()
+    for origin in config(
+        'CSRF_TRUSTED_ORIGINS',
+        default='https://buycars-africa.onrender.com',
+    ).split(',')
+    if origin.strip()
 ]
+
+# Render terminates HTTPS at its proxy. Trust the forwarded protocol so Django
+# can correctly identify secure requests and apply production cookie settings.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=not DEBUG, cast=bool)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0, cast=int)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
+    'SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False, cast=bool
+)
+SECURE_HSTS_PRELOAD = False
 
 # Application definition
 INSTALLED_APPS = [
