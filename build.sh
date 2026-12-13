@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
-# Exit on error
+# Fail immediately if any command fails.
 set -o errexit
 
-# 1. Install dependencies
-pip install -r requirements.txt
+# Install the dependencies declared by the project.
+python -m pip install -r requirements.txt
 
-# --- DATABASE MIGRATIONS (CRITICAL UPDATE) ---
-# Because we changed models.py (Added color, mileage, etc.),
-# we must generate the migration files first.
-python manage.py makemigrations
-# Then we apply them to the database.
-python manage.py migrate
+# Run committed migrations only. Migration files must be generated and
+# reviewed during development, then committed to version control.
+python manage.py migrate --noinput
 
-# 2. Convert static files
+# Collect static assets for the production server.
 python manage.py collectstatic --no-input
 
-# 3. Auto-Create Admin User
-python create_admin.py
+# Run Django's deployment checks. Resolve any reported warnings before
+# treating the deployment as production-ready.
+python manage.py check --deploy
