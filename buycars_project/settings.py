@@ -148,23 +148,23 @@ CLOUDINARY_STORAGE = {
 # --- SMART STORAGE SWITCH ---
 # Automatically switches between Local and Cloudinary based on environment
 if DEBUG:
-    # 💻 Local Development: Save to 'media' folder on your laptop
+    # Local development uses ordinary filesystem storage.
     STORAGES = {
         "default": {
             "BACKEND": "django.core.files.storage.FileSystemStorage",
         },
         "staticfiles": {
-            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
         },
     }
 else:
-    # ☁️ Production (Render): Save to Cloudinary
+    # Production media is stored in Cloudinary; static assets are served by WhiteNoise.
     STORAGES = {
         "default": {
             "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
         },
         "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
 
