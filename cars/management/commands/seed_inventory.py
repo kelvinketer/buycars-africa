@@ -165,8 +165,8 @@ class Command(BaseCommand):
                 }
                 _, created = Car.objects.get_or_create(
                     dealer=dealer,
-                    make=item["make"],
-                    model=item["model"],
+                    make__iexact=item["make"],
+                    model__iexact=item["model"],
                     year=item["year"],
                     defaults=defaults,
                 )
