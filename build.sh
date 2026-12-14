@@ -5,13 +5,8 @@ set -o errexit
 # Install the dependencies declared by the project.
 python -m pip install -r requirements.txt
 
-# Run committed migrations only. Migration files must be generated and
-# reviewed during development, then committed to version control.
-python manage.py migrate --noinput
-
-# Collect static assets for the production server.
+# Collect static assets into STATIC_ROOT for WhiteNoise to serve at runtime.
 python manage.py collectstatic --no-input
 
-# Run Django's deployment checks. Resolve any reported warnings before
-# treating the deployment as production-ready.
+# Validate the Django configuration during the build.
 python manage.py check --deploy
