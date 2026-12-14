@@ -10,6 +10,8 @@ jobs:
     name: Django Application Checks
     runs-on: ubuntu-latest
 
+    env:
+      SECRET_KEY: ${{ secrets.CI_SECRET_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
