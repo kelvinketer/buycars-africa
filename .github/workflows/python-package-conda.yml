@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      SECRET_KEY: ${{ secrets.CI_SECRET_KEY }}
+      SECRET_KEY: ${{yRRPn6XLR-z_imiiWx2sZjsFLLm-ZPkbG8OawzXMl12c8oeON3bBau8_JnJyQyxwICo}}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
