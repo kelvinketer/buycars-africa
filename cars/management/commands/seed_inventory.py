@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from cars.models import Car
@@ -119,8 +119,13 @@ class Command(BaseCommand):
             if dealer_created:
                 dealer.set_unusable_password()
                 dealer.save(update_fields=["password"])
+            elif dealer.role != "DEALER" or not dealer.is_dealer:
+                raise CommandError(
+                    f"Username {DEMO_USERNAME!r} already exists but is not "
+                    "the dedicated demo dealer. No records were changed."
+                )
 
-            DealerProfile.objects.get_or_create(
+            profile, profile_created = DealerProfile.objects.get_or_create(
                 user=dealer,
                 defaults={
                     "business_name": "BuyCars Africa Demo Inventory — NOT FOR SALE",
@@ -129,6 +134,15 @@ class Command(BaseCommand):
                     "is_verified": False,
                 },
             )
+            if (
+                not profile_created
+                and profile.business_name
+                != "BuyCars Africa Demo Inventory — NOT FOR SALE"
+            ):
+                raise CommandError(
+                    "The dedicated demo username has a non-demo dealer profile. "
+                    "No vehicle records were changed."
+                )
 
             for item in DEMO_CARS:
                 defaults = {
