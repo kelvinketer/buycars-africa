@@ -19,7 +19,13 @@
 {% block content %}
 <div class="bg-light py-4 py-lg-5 font-sans">
     <div class="container">
-        
+        {% if car.dealer.username == 'buycars_demo_inventory' %}
+            <div class="alert alert-warning border-warning rounded-3 mb-4" role="alert">
+                <strong>DEMONSTRATION VEHICLE — NOT FOR SALE.</strong>
+                This listing uses fictional sample data for website testing. It is not an actual vehicle offer.
+            </div>
+        {% endif %}
+
         <nav aria-label="breadcrumb" class="mb-4 d-none d-lg-block">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none text-muted">Home</a></li>
