@@ -1,100 +1,186 @@
-import random
-import urllib.request
-from django.core.management.base import BaseCommand
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
-from cars.models import Car, CarImage
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from cars.models import Car
 from users.models import DealerProfile
-from django.core.files.base import ContentFile
+
 
 User = get_user_model()
 
+DEMO_USERNAME = "buycars_demo_inventory"
+
+# These are illustrative records for interface and workflow testing only.
+# They are not genuine vehicles, dealer stock, or market-price quotations.
+DEMO_CARS = [
+    {
+        "make": "Toyota", "model": "Vitz", "year": 2019,
+        "price": Decimal("950000"), "mileage": 42000, "engine_cc": 1000,
+        "body_type": "Hatchback", "color": "Silver", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Mazda", "model": "Demio", "year": 2020,
+        "price": Decimal("1050000"), "mileage": 36500, "engine_cc": 1300,
+        "body_type": "Hatchback", "color": "Red", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Honda", "model": "Fit", "year": 2018,
+        "price": Decimal("980000"), "mileage": 58000, "engine_cc": 1300,
+        "body_type": "Hatchback", "color": "Blue", "fuel_type": "Hybrid",
+    },
+    {
+        "make": "Toyota", "model": "Fielder", "year": 2019,
+        "price": Decimal("1750000"), "mileage": 61000, "engine_cc": 1500,
+        "body_type": "Wagon", "color": "White", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Subaru", "model": "Forester", "year": 2018,
+        "price": Decimal("2650000"), "mileage": 72000, "engine_cc": 2000,
+        "body_type": "SUV", "color": "Grey", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Toyota", "model": "Harrier", "year": 2019,
+        "price": Decimal("3400000"), "mileage": 64000, "engine_cc": 2000,
+        "body_type": "SUV", "color": "Black", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Nissan", "model": "X-Trail", "year": 2018,
+        "price": Decimal("2350000"), "mileage": 79000, "engine_cc": 2000,
+        "body_type": "SUV", "color": "Pearl White", "fuel_type": "Petrol",
+    },
+    {
+        "make": "Toyota", "model": "Prado TX", "year": 2020,
+        "price": Decimal("7500000"), "mileage": 48000, "engine_cc": 2800,
+        "body_type": "SUV", "color": "Black", "fuel_type": "Diesel",
+    },
+    {
+        "make": "Isuzu", "model": "D-Max", "year": 2021,
+        "price": Decimal("4500000"), "mileage": 39000, "engine_cc": 3000,
+        "body_type": "Pickup", "color": "White", "fuel_type": "Diesel",
+    },
+    {
+        "make": "Mercedes-Benz", "model": "C200", "year": 2018,
+        "price": Decimal("3500000"), "mileage": 55000, "engine_cc": 1800,
+        "body_type": "Sedan", "color": "Silver", "fuel_type": "Petrol",
+    },
+]
+
+
 class Command(BaseCommand):
-    help = 'Wipes old test data and generates 100 cars WITH RELIABLE images.'
+    help = (
+        "Create clearly labelled BuyCars Africa demonstration inventory. "
+        "Defaults to a dry run; pass --apply to write records."
+    )
 
-    def handle(self, *args, **kwargs):
-        self.stdout.write("🧹 Cleaning up old test data...")
-        
-        # 1. Find the Dummy Dealer
-        dealer = User.objects.filter(username="BulkImporter").first()
-        if dealer:
-            Car.objects.filter(dealer=dealer).delete()
-        else:
-            dealer = User.objects.create(username="BulkImporter", email='bulk@buycars.africa', role='DEALER')
-            dealer.set_password("Bulk@123")
-            dealer.save()
-            DealerProfile.objects.create(user=dealer, business_name='Bulk Imports Kenya', plan_type='PRO', is_verified=True, city='MSA')
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--apply",
+            action="store_true",
+            help="Create the demo dealer and missing demo vehicles.",
+        )
 
-        # 2. Download Master Images (Using Placehold.co which NEVER blocks)
-        self.stdout.write("📥 Downloading Placeholder Images...")
-        
-        # We use text in the image so you can instantly tell them apart
-        IMAGE_URLS = {
-            'SUV': "https://placehold.co/800x600/2ecc71/ffffff.png?text=SUV+Stock+Photo",
-            'Sedan': "https://placehold.co/800x600/3498db/ffffff.png?text=Sedan+Stock+Photo",
-            'Hatchback': "https://placehold.co/800x600/e74c3c/ffffff.png?text=Hatchback+Stock+Photo",
-            'Pickup': "https://placehold.co/800x600/f1c40f/ffffff.png?text=Pickup+Stock+Photo"
-        }
+    def handle(self, *args, **options):
+        apply_changes = options["apply"]
+        existing_user = User.objects.filter(username=DEMO_USERNAME).first()
+        existing_cars = (
+            Car.objects.filter(dealer=existing_user).count()
+            if existing_user else 0
+        )
 
-        master_images = {}
-        for body, url in IMAGE_URLS.items():
-            try:
-                # User-Agent header tricks servers into thinking we are a real browser, not a script
-                req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-                response = urllib.request.urlopen(req)
-                master_images[body] = response.read()
-                self.stdout.write(f"   ✅ Saved image for {body}")
-            except Exception as e:
-                self.stdout.write(f"   ⚠️ Failed to download {body}: {e}")
+        self.stdout.write("BuyCars Africa demonstration inventory")
+        self.stdout.write("DEMO ONLY — NOT FOR SALE")
+        self.stdout.write(f"Vehicles defined: {len(DEMO_CARS)}")
+        self.stdout.write(f"Existing vehicles for demo dealer: {existing_cars}")
 
-        # 3. Generate 100 Cars
-        MAKES_MODELS = {
-            'Toyota': [('Vitz', 850000, 'Hatchback'), ('Prado', 6500000, 'SUV'), ('Fielder', 1400000, 'Wagon'), ('Hilux', 4500000, 'Pickup')],
-            'Subaru': [('Forester', 2800000, 'SUV'), ('Impreza', 1600000, 'Hatchback')],
-            'Mazda':  [('Demio', 750000, 'Hatchback'), ('CX-5', 2900000, 'SUV')],
-            'Honda':  [('Fit', 900000, 'Hatchback'), ('CR-V', 3500000, 'SUV')],
-            'Nissan': [('Note', 800000, 'Hatchback'), ('X-Trail', 2400000, 'SUV')],
-            'Mercedes-Benz': [('C-Class', 3800000, 'Sedan'), ('E-Class', 5500000, 'Sedan')],
-        }
-        
-        CITIES = ['Nairobi', 'Mombasa', 'Nakuru', 'Kisumu']
-
-        self.stdout.write("🚀 Generating 100 Cars...")
-        
-        for i in range(100):
-            make = random.choice(list(MAKES_MODELS.keys()))
-            model_data = random.choice(MAKES_MODELS[make])
-            model_name, base_price, body = model_data
-
-            img_body = body if body in master_images else 'SUV' 
-            if body == 'Wagon': img_body = 'SUV'
-
-            car = Car.objects.create(
-                dealer=dealer,
-                make=make,
-                model=model_name,
-                year=random.randint(2015, 2024),
-                price=max(500000, base_price + random.randint(-100000, 100000)),
-                listing_currency='KES',
-                mileage=random.randint(5000, 120000),
-                engine_cc=random.choice([1500, 1800, 2000, 2500]),
-                transmission=random.choice(['Automatic', 'Manual']),
-                body_type=body,
-                color=random.choice(['White', 'Black', 'Silver', 'Blue']),
-                fuel_type=random.choice(['Petrol', 'Diesel']),
-                drive_type=random.choice(['2WD', '4WD']),
-                condition='Foreign Used',
-                status='AVAILABLE',
-                city=random.choice(CITIES),
-                description=f"Fresh import {make} {model_name}. Clean unit.",
-                is_featured=random.choice([True, False])
+        if not apply_changes:
+            self.stdout.write(
+                self.style.WARNING(
+                    "Dry run only. No database records were changed. "
+                    "Run with --apply to create missing records."
+                )
             )
+            return
 
-            if img_body in master_images:
-                car_img = CarImage(car=car, is_main=True)
-                car_img.image.save(f"seed_{car.id}.jpg", ContentFile(master_images[img_body]), save=True)
+        created_count = 0
+        skipped_count = 0
 
-            if i % 10 == 0:
-                self.stdout.write(f"   [{i}%] Created {make} {model_name}")
+        with transaction.atomic():
+            dealer, dealer_created = User.objects.get_or_create(
+                username=DEMO_USERNAME,
+                defaults={
+                    "email": "demo-inventory@buycars.africa",
+                    "role": "DEALER",
+                    "is_dealer": True,
+                    "is_active": True,
+                },
+            )
+            if dealer_created:
+                dealer.set_unusable_password()
+                dealer.save(update_fields=["password"])
+            elif dealer.role != "DEALER" or not dealer.is_dealer:
+                raise CommandError(
+                    f"Username {DEMO_USERNAME!r} already exists but is not "
+                    "the dedicated demo dealer. No records were changed."
+                )
 
-        self.stdout.write(self.style.SUCCESS("🎉 DONE! 100 Cars with IMAGES created."))
-        
+            profile, profile_created = DealerProfile.objects.get_or_create(
+                user=dealer,
+                defaults={
+                    "business_name": "BuyCars Africa Demo Inventory — NOT FOR SALE",
+                    "city": "NBI",
+                    "plan_type": "FREE",
+                    "is_verified": False,
+                },
+            )
+            if (
+                not profile_created
+                and profile.business_name
+                != "BuyCars Africa Demo Inventory — NOT FOR SALE"
+            ):
+                raise CommandError(
+                    "The dedicated demo username has a non-demo dealer profile. "
+                    "No vehicle records were changed."
+                )
+
+            for item in DEMO_CARS:
+                defaults = {
+                    **item,
+                    "dealer": dealer,
+                    "condition": "FOREIGN",
+                    "transmission": "Automatic",
+                    "drive_type": "2WD",
+                    "description": (
+                        "DEMONSTRATION VEHICLE — NOT FOR SALE. "
+                        "This is fictional sample inventory created solely "
+                        "to test the BuyCars Africa website and user journeys. "
+                        "Specifications, mileage and price are illustrative "
+                        "and do not describe an actual vehicle."
+                    ),
+                    "status": "AVAILABLE",
+                    "is_featured": False,
+                    "city": "Nairobi",
+                    "location": "DEMO ONLY — NOT FOR SALE",
+                }
+                _, created = Car.objects.get_or_create(
+                    dealer=dealer,
+                    make__iexact=item["make"],
+                    model__iexact=item["model"],
+                    year=item["year"],
+                    defaults=defaults,
+                )
+                if created:
+                    created_count += 1
+                    self.stdout.write(
+                        f"Created: {item['year']} {item['make']} {item['model']}"
+                    )
+                else:
+                    skipped_count += 1
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Complete. Created {created_count}; skipped existing "
+                f"{skipped_count}. No existing inventory was deleted."
+            )
+        )

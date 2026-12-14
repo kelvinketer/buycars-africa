@@ -15,7 +15,11 @@
         </a>
 
         <div class="position-absolute top-0 start-0 m-2 d-flex flex-column gap-1">
-            {% if car.dealer.is_verified %}
+            {% if car.dealer.username == 'buycars_demo_inventory' %}
+                <span class="badge bg-warning text-dark shadow-sm fw-bold">
+                    DEMO — NOT FOR SALE
+                </span>
+            {% elif car.dealer.is_verified %}
                 <span class="badge bg-success shadow-sm bg-opacity-75 backdrop-blur">
                     <i class="fas fa-check-circle"></i> Verified
                 </span>
